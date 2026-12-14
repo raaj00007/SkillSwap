@@ -40,7 +40,7 @@ export default function App() {
     updateRollNumber,
   } = useSkillSwapStore(pushToast);
 
-  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [activeTab, setActiveTab] = useState<NavTab>('marketplace');
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -73,7 +73,7 @@ export default function App() {
           getBalance={getBalance}
           onEnterWithMember={(memberId) => {
             enterWithMember(memberId);
-            setActiveTab('overview');
+            setActiveTab('marketplace');
           }}
           onUpdateRollNumber={updateRollNumber}
         />

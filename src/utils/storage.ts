@@ -15,7 +15,8 @@ import {
 } from '../types/skillswap';
 import { sanitizeRollNumber } from './sanitize';
 
-const STATE_KEY = 'skillswap_state_v2';
+const STATE_KEY = 'skillswap_state_v3';
+const LEGACY_STATE_KEY = 'skillswap_state_v2';
 const THEME_KEY = 'skillswap_theme_v2';
 
 const CATEGORY_SET = new Set<string>(SKILL_CATEGORIES);
@@ -172,12 +173,14 @@ export function isValidPersistedState(candidate: unknown): candidate is SkillSwa
 export function loadState(): SkillSwapState {
   try {
     const raw = localStorage.getItem(STATE_KEY);
-    if (!raw) {
+    const legacyRaw = !raw ? localStorage.getItem(LEGACY_STATE_KEY) : null;
+    const sourceRaw = raw ?? legacyRaw;
+    if (!sourceRaw) {
       const initial = createSeedState();
       saveState(initial);
       return initial;
     }
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(sourceRaw);
     if (!isValidPersistedState(parsed)) {
       const initial = createSeedState();
       saveState(initial);
@@ -188,11 +191,15 @@ export function loadState(): SkillSwapState {
       rawRoll === 'SOT26-PWIOI'
         ? DEFAULT_ROLL_NUMBER
         : sanitizeRollNumber(rawRoll, DEFAULT_ROLL_NUMBER);
-    return {
+    const loaded: SkillSwapState = {
       ...parsed,
-      enteredApp: Boolean(parsed.enteredApp),
+      enteredApp: legacyRaw ? true : Boolean(parsed.enteredApp),
       rollNumber,
     };
+    if (legacyRaw) {
+      saveState(loaded);
+    }
+    return loaded;
   } catch {
     const initial = createSeedState();
     saveState(initial);

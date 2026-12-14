@@ -428,7 +428,7 @@ export function createSeedState(existingRollNumber = DEFAULT_ROLL_NUMBER): Skill
     bookings,
     ledger,
     activeMemberId: 'm1',
-    enteredApp: false,
+    enteredApp: true,
     nextBookingSeq: 1005,
     nextOfferSeq: 15,
     nextLedgerSeq: 106,

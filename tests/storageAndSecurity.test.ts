@@ -97,11 +97,22 @@ test('storage persists state across simulated page refreshes and rejects tampere
   const recovered = loadState();
   assert.equal(getMemberBalance(recovered, 'm1'), 10);
 
+  // Fresh seed enters app directly
+  assert.equal(seed.enteredApp, true);
+
+  // Legacy v2 state migrates cleanly to v3 and enters app directly
+  installMockStorage({
+    skillswap_state_v2: JSON.stringify({ ...seed, enteredApp: false }),
+  });
+  const migratedFromV2 = loadState();
+  assert.equal(migratedFromV2.enteredApp, true);
+
   // Corrupted JSON falls back cleanly
-  installMockStorage({ skillswap_state_v2: '{not-valid-json' });
+  installMockStorage({ skillswap_state_v3: '{not-valid-json' });
   const fromCorrupt = loadState();
   assert.equal(fromCorrupt.members.length, seed.members.length);
   assert.equal(fromCorrupt.rollNumber, DEFAULT_ROLL_NUMBER);
+  assert.equal(fromCorrupt.enteredApp, true);
 });
 
 test('theme defaults to dark and persists explicit light/dark preference', () => {
