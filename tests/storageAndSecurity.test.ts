@@ -5,7 +5,7 @@ import { createSeedState } from '../src/data/seedData';
 import { bookSlot, getMemberBalance } from '../src/engine/skillSwapEngine';
 import { buildLedgerCsvContent } from '../src/utils/formatters';
 import { escapeCsvCell, sanitizeRollNumber, sanitizeText } from '../src/utils/sanitize';
-import { isValidPersistedState, loadState, saveState } from '../src/utils/storage';
+import { isValidPersistedState, loadState, loadTheme, saveState, saveTheme } from '../src/utils/storage';
 
 function installMockStorage(initialEntries: Record<string, string> = {}) {
   const store = new Map<string, string>(Object.entries(initialEntries));
@@ -102,4 +102,15 @@ test('storage persists state across simulated page refreshes and rejects tampere
   const fromCorrupt = loadState();
   assert.equal(fromCorrupt.members.length, seed.members.length);
   assert.equal(fromCorrupt.rollNumber, DEFAULT_ROLL_NUMBER);
+});
+
+test('theme defaults to dark and persists explicit light/dark preference', () => {
+  installMockStorage();
+  assert.equal(loadTheme(), 'dark');
+
+  saveTheme('light');
+  assert.equal(loadTheme(), 'light');
+
+  saveTheme('dark');
+  assert.equal(loadTheme(), 'dark');
 });

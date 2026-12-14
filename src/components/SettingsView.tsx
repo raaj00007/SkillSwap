@@ -122,7 +122,7 @@ export function SettingsView({
             className={`px-3.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
               theme === 'light'
                 ? 'bg-white text-[#635BFF] shadow-xs'
-                : 'text-[#5E6576] hover:text-[#171A2B] dark:hover:text-white'
+                : 'text-[#5E6576] dark:text-slate-300 hover:text-[#171A2B] dark:hover:text-white'
             }`}
           >
             <Sun className="w-3.5 h-3.5" />

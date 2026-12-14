@@ -16,7 +16,7 @@ import {
 import { sanitizeRollNumber } from './sanitize';
 
 const STATE_KEY = 'skillswap_state_v2';
-const THEME_KEY = 'skillswap_theme_v1';
+const THEME_KEY = 'skillswap_theme_v2';
 
 const CATEGORY_SET = new Set<string>(SKILL_CATEGORIES);
 const LEVEL_SET = new Set<string>(SKILL_LEVELS);
@@ -215,7 +215,7 @@ export function loadTheme(): 'light' | 'dark' {
   } catch {
     // Ignore
   }
-  return 'light';
+  return 'dark';
 }
 
 export function saveTheme(theme: 'light' | 'dark'): void {
