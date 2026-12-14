@@ -1,6 +1,6 @@
 import { Download, ArrowDownLeft, ArrowUpRight, RotateCcw, ShieldCheck } from 'lucide-react';
 import { Member, SkillSwapState } from '../types/skillswap';
-import { getMemberBalance, getMemberLedger } from '../engine/skillSwapEngine';
+import { getMemberLedger, getWalletSummary } from '../engine/skillSwapEngine';
 import { exportLedgerToCsv, formatShortDateTime } from '../utils/formatters';
 
 interface WalletViewProps {
@@ -15,18 +15,14 @@ export function WalletView({
   onGoToMarketplace,
 }: WalletViewProps) {
   const entries = getMemberLedger(state, activeMember.id);
-  const balance = getMemberBalance(state, activeMember.id);
-
-  const ledgerNet = entries.reduce((sum, e) => sum + e.amount, 0);
-  const totalSpent = entries
-    .filter((e) => e.type === 'booking')
-    .reduce((sum, e) => sum + Math.abs(e.amount), 0);
-  const totalEarned = entries
-    .filter((e) => e.type === 'earning')
-    .reduce((sum, e) => sum + e.amount, 0);
-  const totalRefunded = entries
-    .filter((e) => e.type === 'refund')
-    .reduce((sum, e) => sum + e.amount, 0);
+  const {
+    startingCredits,
+    ledgerNet,
+    balance,
+    totalEarned,
+    totalSpent,
+    totalRefunded,
+  } = getWalletSummary(state, activeMember.id);
 
   return (
     <div className="space-y-6">
@@ -35,7 +31,7 @@ export function WalletView({
           <h1 className="text-2xl font-bold text-[#171A2B] dark:text-white">
             Credit Wallet
           </h1>
-          <p className="mt-1 text-sm text-[#777E90] dark:text-slate-400">
+          <p className="mt-1 text-sm text-[#5E6576] dark:text-slate-400">
             Fintech-grade ledger for {activeMember.name} · Every credit accounted for
           </p>
         </div>
@@ -43,14 +39,9 @@ export function WalletView({
         <button
           type="button"
           onClick={() =>
-            exportLedgerToCsv(
-              activeMember.name,
-              activeMember.startingCredits,
-              balance,
-              entries
-            )
+            exportLedgerToCsv(activeMember.name, startingCredits, balance, entries)
           }
-          className="px-4 py-2.5 text-sm font-semibold rounded-xl border border-[#E8EAF0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#171A2B] dark:text-slate-200 hover:bg-[#F8F9FC] dark:hover:bg-slate-800 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto shadow-xs"
+          className="px-4 py-2.5 text-sm font-semibold rounded-xl border border-[#E8EAF0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#171A2B] dark:text-slate-200 hover:bg-[#F7F8FC] dark:hover:bg-slate-800 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto shadow-xs"
         >
           <Download className="w-4 h-4 text-[#635BFF]" />
           Export CSV
@@ -73,7 +64,9 @@ export function WalletView({
             <div className="mt-4 inline-flex items-center gap-2 text-xs text-indigo-100 bg-white/10 px-3 py-1.5 rounded-xl backdrop-blur-xs">
               <ShieldCheck className="w-4 h-4 text-emerald-300" />
               <span className="font-mono tabular-nums">
-                {activeMember.startingCredits} starting {ledgerNet >= 0 ? `+ ${ledgerNet}` : `- ${Math.abs(ledgerNet)}`} net = {balance} credits
+                {startingCredits} starting{' '}
+                {ledgerNet >= 0 ? `+ ${ledgerNet}` : `- ${Math.abs(ledgerNet)}`} net ={' '}
+                {balance} credits
               </span>
             </div>
           </div>
@@ -107,7 +100,7 @@ export function WalletView({
           <h2 className="text-base font-bold text-[#171A2B] dark:text-white">
             Transaction History
           </h2>
-          <span className="text-xs font-mono text-[#777E90] dark:text-slate-400 tabular-nums">
+          <span className="text-xs font-mono text-[#5E6576] dark:text-slate-400 tabular-nums">
             {entries.length} {entries.length === 1 ? 'transaction' : 'transactions'}
           </span>
         </div>
@@ -117,8 +110,8 @@ export function WalletView({
             <p className="text-base font-bold text-[#171A2B] dark:text-white">
               No ledger entries yet
             </p>
-            <p className="mt-1 text-sm text-[#777E90] dark:text-slate-400">
-              You start with {activeMember.startingCredits} credits. Book a skill or complete a mentored session to record activity.
+            <p className="mt-1 text-sm text-[#5E6576] dark:text-slate-400">
+              You start with {startingCredits} credits. Book a skill or complete a mentored session to record activity.
             </p>
             <button
               type="button"
@@ -132,20 +125,27 @@ export function WalletView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E8EAF0] dark:border-slate-800 bg-[#F8F9FC] dark:bg-slate-800/50 text-xs font-semibold text-[#777E90] dark:text-slate-400">
-                  <th className="py-3.5 px-6">Transaction</th>
-                  <th className="py-3.5 px-4">Date</th>
-                  <th className="py-3.5 px-4">Session ID</th>
-                  <th className="py-3.5 px-6 text-right">Amount</th>
+                <tr className="border-b border-[#E8EAF0] dark:border-slate-800 bg-[#F7F8FC] dark:bg-slate-800/50 text-xs font-semibold text-[#5E6576] dark:text-slate-400">
+                  <th scope="col" className="py-3.5 px-6">Transaction</th>
+                  <th scope="col" className="py-3.5 px-4">Type</th>
+                  <th scope="col" className="py-3.5 px-4">Date</th>
+                  <th scope="col" className="py-3.5 px-4">Session ID</th>
+                  <th scope="col" className="py-3.5 px-6 text-right">Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8EAF0] dark:divide-slate-800 text-sm">
                 {entries.map((entry) => {
                   const isPositive = entry.amount > 0;
+                  const typeLabel =
+                    entry.type === 'booking'
+                      ? 'Booking'
+                      : entry.type === 'refund'
+                      ? 'Refund'
+                      : 'Earning';
                   return (
                     <tr
                       key={entry.id}
-                      className="hover:bg-[#F8F9FC]/70 dark:hover:bg-slate-800/40 transition-colors"
+                      className="hover:bg-[#F7F8FC]/70 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       <td className="py-4 px-6">
                         <div className="flex items-center gap-3">
@@ -170,13 +170,26 @@ export function WalletView({
                             <p className="font-semibold text-[#171A2B] dark:text-white">
                               {entry.skillTitle}
                             </p>
-                            <p className="text-xs text-[#777E90] dark:text-slate-400">
+                            <p className="text-xs text-[#5E6576] dark:text-slate-400">
                               {entry.note}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="py-4 px-4 whitespace-nowrap font-mono text-xs text-[#777E90] dark:text-slate-400 tabular-nums">
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold ${
+                            entry.type === 'earning'
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                              : entry.type === 'refund'
+                              ? 'bg-[#F0EEFF] text-[#635BFF] dark:bg-[#635BFF]/20 dark:text-[#A5A0FF]'
+                              : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                          }`}
+                        >
+                          {typeLabel}
+                        </span>
+                      </td>
+                      <td className="py-4 px-4 whitespace-nowrap font-mono text-xs text-[#5E6576] dark:text-slate-400 tabular-nums">
                         {formatShortDateTime(entry.date)}
                       </td>
                       <td className="py-4 px-4 whitespace-nowrap font-mono text-xs font-semibold text-[#635BFF] dark:text-[#A5A0FF]">
@@ -187,8 +200,8 @@ export function WalletView({
                           isPositive
                             ? 'text-[#16A36A]'
                             : entry.amount < 0
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-[#777E90]'
+                            ? 'text-[#E5484D] dark:text-rose-400'
+                            : 'text-[#5E6576]'
                         }`}
                       >
                         {entry.amount > 0 ? `+${entry.amount}` : entry.amount} cr

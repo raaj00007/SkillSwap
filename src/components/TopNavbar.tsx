@@ -11,8 +11,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { LedgerEntry, Member, NavTab } from '../types/skillswap';
-import { getAvatarTone, getMemberInitials } from '../utils/categoryMedia';
 import { formatShortDateTime } from '../utils/formatters';
+import { MemberAvatar } from './MemberAvatar';
 
 interface TopNavbarProps {
   activeTab: NavTab;
@@ -21,6 +21,7 @@ interface TopNavbarProps {
   onSearchChange: (q: string) => void;
   members: Member[];
   activeMember: Member;
+  rollNumber: string;
   onSelectMember: (memberId: string) => void;
   getBalance: (memberId: string) => number;
   recentEntries: LedgerEntry[];
@@ -29,7 +30,7 @@ interface TopNavbarProps {
 
 const TAB_TITLES: Record<NavTab, string> = {
   overview: 'Overview',
-  marketplace: 'Marketplace',
+  marketplace: 'Home',
   sessions: 'My Sessions',
   wallet: 'Credit Wallet',
   mentor: 'Mentor Desk',
@@ -43,6 +44,7 @@ export function TopNavbar({
   onSearchChange,
   members,
   activeMember,
+  rollNumber,
   onSelectMember,
   getBalance,
   recentEntries,
@@ -62,8 +64,18 @@ export function TopNavbar({
         setShowMemberMenu(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowNotifs(false);
+        setShowMemberMenu(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const balance = getBalance(activeMember.id);
@@ -89,11 +101,11 @@ export function TopNavbar({
         </button>
 
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-xs text-[#777E90] dark:text-slate-400">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#5E6576] dark:text-slate-400">
             <span>SkillSwap</span>
             <span aria-hidden="true">/</span>
-            <span className="truncate">{TAB_TITLES[activeTab]}</span>
-          </div>
+            <span className="truncate" aria-current="location">{TAB_TITLES[activeTab]}</span>
+          </nav>
           <h2 className="text-base sm:text-lg font-bold text-[#171A2B] dark:text-white leading-tight truncate">
             {TAB_TITLES[activeTab]}
           </h2>
@@ -127,15 +139,24 @@ export function TopNavbar({
         <div className="relative" ref={notifRef}>
           <button
             type="button"
-            onClick={() => setShowNotifs((v) => !v)}
+            onClick={() => {
+              setShowMemberMenu(false);
+              setShowNotifs((v) => !v);
+            }}
+            aria-expanded={showNotifs}
+            aria-haspopup="dialog"
             aria-label="Recent wallet and session activity"
-            className="w-9.5 h-9.5 rounded-xl border border-[#E8EAF0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#777E90] hover:text-[#171A2B] dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-600 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-9.5 h-9.5 rounded-xl border border-[#E8EAF0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#5E6576] hover:text-[#171A2B] dark:text-slate-400 dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-600 flex items-center justify-center transition-colors cursor-pointer"
           >
             <Bell className="w-4.5 h-4.5" />
           </button>
 
           {showNotifs && (
-            <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden z-40">
+            <div
+              role="region"
+              aria-label="Recent wallet activity"
+              className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden z-40"
+            >
               <div className="px-4 py-3 border-b border-[#E8EAF0] dark:border-slate-800 flex items-center justify-between">
                 <span className="text-sm font-semibold text-[#171A2B] dark:text-white">
                   Recent Activity
@@ -206,6 +227,20 @@ export function TopNavbar({
           )}
         </div>
 
+        {/* Roll Number Indicator near Wallet */}
+        <div
+          aria-label={`Student Roll Number ${rollNumber}`}
+          title="Student Roll Number"
+          className="h-9.5 px-2.5 sm:px-3 rounded-xl border border-[#E8EAF0] dark:border-slate-700 bg-[#F7F8FC] dark:bg-slate-800/80 flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0"
+        >
+          <span className="hidden sm:inline font-medium text-[#5E6576] dark:text-slate-400">
+            Roll No:
+          </span>
+          <span className="font-mono font-bold text-[#171A2B] dark:text-white">
+            {rollNumber}
+          </span>
+        </div>
+
         {/* Credit Balance Indicator */}
         <button
           type="button"
@@ -222,30 +257,33 @@ export function TopNavbar({
         <div className="relative" ref={memberRef}>
           <button
             type="button"
-            onClick={() => setShowMemberMenu((v) => !v)}
-            aria-label="Switch demo member"
+            onClick={() => {
+              setShowNotifs(false);
+              setShowMemberMenu((v) => !v);
+            }}
+            aria-expanded={showMemberMenu}
+            aria-haspopup="menu"
+            aria-label={`Switch demo member (currently ${activeMember.name})`}
             className="h-9.5 pl-1.5 pr-2.5 rounded-xl border border-[#E8EAF0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-600 flex items-center gap-2.5 cursor-pointer transition-colors"
           >
-            <span
-              className={`w-7 h-7 rounded-lg border text-xs font-bold flex items-center justify-center shrink-0 ${getAvatarTone(
-                activeMember.id
-              )}`}
-            >
-              {getMemberInitials(activeMember.name)}
-            </span>
+            <MemberAvatar memberId={activeMember.id} name={activeMember.name} size="sm" />
             <span className="hidden sm:inline text-sm font-medium text-[#171A2B] dark:text-slate-100 whitespace-nowrap">
               {activeMember.name.split(' ')[0]}
             </span>
-            <ChevronDown className="w-3.5 h-3.5 text-[#777E90]" />
+            <ChevronDown className="w-3.5 h-3.5 text-[#5E6576]" />
           </button>
 
           {showMemberMenu && (
-            <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden z-40">
+            <div
+              role="menu"
+              aria-label="Demo member accounts"
+              className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden z-40"
+            >
               <div className="px-4 py-3 border-b border-[#E8EAF0] dark:border-slate-800">
-                <p className="text-xs font-medium text-[#777E90] dark:text-slate-400">
+                <p className="text-xs font-medium text-[#5E6576] dark:text-slate-400">
                   Switch Demo Member
                 </p>
-                <p className="text-[11px] text-[#777E90] dark:text-slate-500 mt-0.5">
+                <p className="text-[11px] text-[#5E6576] dark:text-slate-400 mt-0.5">
                   Test learner and mentor flows instantly
                 </p>
               </div>
@@ -257,6 +295,8 @@ export function TopNavbar({
                     <button
                       key={member.id}
                       type="button"
+                      role="menuitemradio"
+                      aria-checked={isSelected}
                       onClick={() => {
                         onSelectMember(member.id);
                         setShowMemberMenu(false);
@@ -268,13 +308,7 @@ export function TopNavbar({
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`w-8 h-8 rounded-lg border text-xs font-bold flex items-center justify-center shrink-0 ${getAvatarTone(
-                            member.id
-                          )}`}
-                        >
-                          {getMemberInitials(member.name)}
-                        </span>
+                        <MemberAvatar memberId={member.id} name={member.name} size="sm" className="w-8 h-8" />
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-[#171A2B] dark:text-white truncate">
                             {member.name}

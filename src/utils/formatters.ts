@@ -1,4 +1,5 @@
 import { LedgerEntry } from '../types/skillswap';
+import { escapeCsvCell } from './sanitize';
 
 export function formatDateTimeRange(startIso: string, endIso: string): string {
   const start = new Date(startIso);
@@ -52,21 +53,13 @@ export function formatRelativeHint(startIso: string, nowMs: number = Date.now())
   return diffMs >= 0 ? `In ${absDays}d` : `${absDays}d ago`;
 }
 
-export function exportLedgerToCsv(
+export function buildLedgerCsvContent(
   memberName: string,
   startingCredits: number,
   currentBalance: number,
   entries: LedgerEntry[]
-): void {
-  const escapeCsv = (val: string | number) => {
-    const str = String(val);
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-
-  const rows: string[][] = [
+): string {
+  const rows: (string | number)[][] = [
     ['Ledger ID', 'Date', 'Type', 'Session ID', 'Skill', 'Note', 'Amount (Credits)'],
     ...entries.map((e) => [
       e.id,
@@ -75,17 +68,35 @@ export function exportLedgerToCsv(
       e.sessionId,
       e.skillTitle,
       e.note,
-      e.amount > 0 ? `+${e.amount}` : String(e.amount),
+      e.amount,
     ]),
     [],
-    ['Member', memberName, 'Starting Credits', String(startingCredits), 'Current Balance', String(currentBalance)],
+    ['Member', memberName, 'Starting Credits', startingCredits, 'Current Balance', currentBalance],
   ];
 
-  const csvContent = rows.map((r) => r.map(escapeCsv).join(',')).join('\n');
+  return rows.map((r) => r.map(escapeCsvCell).join(',')).join('\n');
+}
+
+export function exportLedgerToCsv(
+  memberName: string,
+  startingCredits: number,
+  currentBalance: number,
+  entries: LedgerEntry[]
+): void {
+  const csvContent = buildLedgerCsvContent(
+    memberName,
+    startingCredits,
+    currentBalance,
+    entries
+  );
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  const safeName = memberName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const safeName =
+    memberName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'member';
   link.href = url;
   link.setAttribute('download', `skillswap-ledger-${safeName}.csv`);
   document.body.appendChild(link);

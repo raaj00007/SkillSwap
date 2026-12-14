@@ -1,4 +1,3 @@
-import React, { useState } from 'react';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -8,36 +7,25 @@ import {
   ShieldCheck,
   Clock,
   CheckCircle2,
-  Pencil,
-  Check,
   Users,
 } from 'lucide-react';
 import { Member, SkillSwapState } from '../types/skillswap';
-import { getMemberBalance } from '../engine/skillSwapEngine';
-import { getAvatarTone, getMemberInitials } from '../utils/categoryMedia';
+import { MemberAvatar } from './MemberAvatar';
+import { RollNumberEditor } from './RollNumberEditor';
 
 interface LandingPageProps {
   state: SkillSwapState;
+  getBalance: (memberId: string) => number;
   onEnterWithMember: (memberId: string) => void;
   onUpdateRollNumber: (rollNumber: string) => void;
 }
 
 export function LandingPage({
   state,
+  getBalance,
   onEnterWithMember,
   onUpdateRollNumber,
 }: LandingPageProps) {
-  const [editingRoll, setEditingRoll] = useState(false);
-  const [rollDraft, setRollDraft] = useState(state.rollNumber);
-
-  const handleSaveRoll = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = rollDraft.trim() || 'SOT26-PWIOI';
-    onUpdateRollNumber(cleaned);
-    setRollDraft(cleaned);
-    setEditingRoll(false);
-  };
-
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
@@ -47,6 +35,12 @@ export function LandingPage({
 
   return (
     <div className="min-h-screen bg-[#F7F8FC] dark:bg-[#0B0E17] text-[#171A2B] dark:text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#635BFF] focus:text-white focus:text-sm focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Top Bar (3-zone contract) */}
       <header className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm border-b border-[#E8EAF0] dark:border-slate-800 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
@@ -63,7 +57,7 @@ export function LandingPage({
           {/* Zone 2: Single-line nav links */}
           <nav
             aria-label="Landing navigation"
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-[#747B8C] dark:text-slate-400"
+            className="hidden md:flex items-center gap-7 text-sm font-medium text-[#5E6576] dark:text-slate-400"
           >
             <button
               type="button"
@@ -88,73 +82,51 @@ export function LandingPage({
             </button>
           </nav>
 
-          {/* Zone 3: Single primary CTA */}
-          <button
-            type="button"
-            onClick={() => scrollToSection('demo-members')}
-            className="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-[#635BFF] text-white hover:bg-[#5249F5] transition-colors shadow-sm shadow-[#635BFF]/20 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Explore SkillSwap
-          </button>
+          {/* Zone 3: Roll Number & primary CTA */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div
+              aria-label={`Student Roll Number ${state.rollNumber}`}
+              className="h-9 px-2.5 sm:px-3 rounded-xl border border-[#E8EAF0] dark:border-slate-700 bg-[#F7F8FC] dark:bg-slate-800/80 flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0"
+            >
+              <span className="hidden sm:inline font-medium text-[#5E6576] dark:text-slate-400">
+                Roll No:
+              </span>
+              <span className="font-mono font-bold text-[#171A2B] dark:text-white">
+                {state.rollNumber}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => scrollToSection('demo-members')}
+              className="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-[#635BFF] text-white hover:bg-[#5249F5] transition-colors shadow-sm shadow-[#635BFF]/20 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Explore SkillSwap
+            </button>
+          </div>
         </div>
       </header>
 
-      <main>
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
         {/* Hero Section */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 sm:pt-16 sm:pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-7 space-y-6">
               {/* Tagline & Roll Number */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm font-medium text-[#747B8C] dark:text-slate-400">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm font-medium text-[#5E6576] dark:text-slate-400">
                 <span>Teach What You Know. Learn What You Love.</span>
                 <span aria-hidden="true">·</span>
-                {editingRoll ? (
-                  <form onSubmit={handleSaveRoll} className="inline-flex items-center gap-2">
-                    <label htmlFor="landing-roll-input" className="sr-only">
-                      Roll Number
-                    </label>
-                    <input
-                      id="landing-roll-input"
-                      type="text"
-                      value={rollDraft}
-                      onChange={(e) => setRollDraft(e.target.value)}
-                      className="h-7 px-2.5 text-xs font-mono rounded-lg border border-[#635BFF] bg-white dark:bg-slate-800 text-[#171A2B] dark:text-white focus:outline-none"
-                      autoFocus
-                    />
-                    <button
-                      type="submit"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#635BFF] hover:underline cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      Save
-                    </button>
-                  </form>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-[#171A2B] dark:text-white font-semibold">
-                    <span>Roll No:</span>
-                    <span className="font-mono text-[#635BFF] dark:text-[#A5A0FF]">
-                      {state.rollNumber}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRollDraft(state.rollNumber);
-                        setEditingRoll(true);
-                      }}
-                      aria-label="Edit Roll Number"
-                      className="p-0.5 text-[#747B8C] hover:text-[#171A2B] dark:hover:text-white cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                  </span>
-                )}
+                <RollNumberEditor
+                  rollNumber={state.rollNumber}
+                  onSave={onUpdateRollNumber}
+                  inputId="landing-roll-input"
+                />
               </div>
 
               <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-[#171A2B] dark:text-white leading-[1.12] text-balance">
                 Your Skills Are Someone Else&rsquo;s Superpower.
               </h1>
 
-              <p className="text-base sm:text-lg text-[#747B8C] dark:text-slate-400 leading-relaxed max-w-2xl">
+              <p className="text-base sm:text-lg text-[#5E6576] dark:text-slate-400 leading-relaxed max-w-2xl">
                 SkillSwap is a peer-to-peer student exchange where every hour you teach earns time credits you can spend learning from fellow students—no money required, every credit reconciled in a transparent ledger.
               </p>
 
@@ -181,7 +153,7 @@ export function LandingPage({
             <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-2xl p-6 sm:p-7 shadow-sm space-y-5">
               <div className="flex items-center justify-between border-b border-[#E8EAF0] dark:border-slate-800 pb-4">
                 <div>
-                  <p className="text-xs font-medium text-[#747B8C] dark:text-slate-400">
+                  <p className="text-xs font-medium text-[#5E6576] dark:text-slate-400">
                     Student Roll Number
                   </p>
                   <p className="mt-0.5 text-lg font-mono font-bold text-[#635BFF] dark:text-[#A5A0FF]">
@@ -195,20 +167,20 @@ export function LandingPage({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl bg-[#F7F8FC] dark:bg-slate-800/60 border border-[#E8EAF0] dark:border-slate-800">
-                  <p className="text-xs text-[#747B8C] dark:text-slate-400">Starting Wallet</p>
+                  <p className="text-xs text-[#5E6576] dark:text-slate-400">Starting Wallet</p>
                   <p className="mt-1 text-2xl font-bold font-mono text-[#171A2B] dark:text-white tabular-nums">
                     10 cr
                   </p>
                 </div>
                 <div className="p-4 rounded-xl bg-[#F7F8FC] dark:bg-slate-800/60 border border-[#E8EAF0] dark:border-slate-800">
-                  <p className="text-xs text-[#747B8C] dark:text-slate-400">Active Offers</p>
+                  <p className="text-xs text-[#5E6576] dark:text-slate-400">Active Offers</p>
                   <p className="mt-1 text-2xl font-bold font-mono text-[#171A2B] dark:text-white tabular-nums">
                     {state.offers.length}
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-2.5 text-xs text-[#747B8C] dark:text-slate-400">
+              <div className="space-y-2.5 text-xs text-[#5E6576] dark:text-slate-400">
                 <p className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#16A36A] shrink-0" />
                   14+ peer offers across 8 campus categories
@@ -253,7 +225,7 @@ export function LandingPage({
                   <h3 className="mt-1 text-lg font-bold text-[#171A2B] dark:text-white">
                     List 30- or 60-minute sessions
                   </h3>
-                  <p className="mt-2 text-sm text-[#747B8C] dark:text-slate-400 leading-relaxed">
+                  <p className="mt-2 text-sm text-[#5E6576] dark:text-slate-400 leading-relaxed">
                     Publish what you know—from TypeScript and Figma to Spanish or guitar—with open time slots over the next 7 days.
                   </p>
                 </div>
@@ -270,7 +242,7 @@ export function LandingPage({
                   <h3 className="mt-1 text-lg font-bold text-[#171A2B] dark:text-white">
                     Get paid in honest credits
                   </h3>
-                  <p className="mt-2 text-sm text-[#747B8C] dark:text-slate-400 leading-relaxed">
+                  <p className="mt-2 text-sm text-[#5E6576] dark:text-slate-400 leading-relaxed">
                     When a learner completes a session you mentor, credits move directly to your wallet ledger—never before completion.
                   </p>
                 </div>
@@ -287,7 +259,7 @@ export function LandingPage({
                   <h3 className="mt-1 text-lg font-bold text-[#171A2B] dark:text-white">
                     Book peers and grow together
                   </h3>
-                  <p className="mt-2 text-sm text-[#747B8C] dark:text-slate-400 leading-relaxed">
+                  <p className="mt-2 text-sm text-[#5E6576] dark:text-slate-400 leading-relaxed">
                     Spend your credits on 1-on-1 sessions across 8 categories, track your schedule, and rate mentors after learning.
                   </p>
                 </div>
@@ -310,7 +282,7 @@ export function LandingPage({
                 <h2 className="text-2xl font-bold text-[#171A2B] dark:text-white">
                   How time credits keep every exchange fair
                 </h2>
-                <p className="text-sm text-[#747B8C] dark:text-slate-400 leading-relaxed">
+                <p className="text-sm text-[#5E6576] dark:text-slate-400 leading-relaxed">
                   Every member starts with 10 credits. Every booking, cancellation refund, and completed mentor earning is recorded in a double-checked ledger that always reconciles.
                 </p>
               </div>
@@ -321,7 +293,7 @@ export function LandingPage({
                     <ShieldCheck className="w-4 h-4 text-[#635BFF]" />
                     Booking Protection
                   </div>
-                  <p className="mt-1.5 text-xs text-[#747B8C] dark:text-slate-400 leading-relaxed">
+                  <p className="mt-1.5 text-xs text-[#5E6576] dark:text-slate-400 leading-relaxed">
                     Blocks insufficient balances, self-booking, taken or past slots, overlapping times, and holding more than 3 active bookings.
                   </p>
                 </div>
@@ -331,7 +303,7 @@ export function LandingPage({
                     <Clock className="w-4 h-4 text-[#16A36A]" />
                     2-Hour Refund Rule
                   </div>
-                  <p className="mt-1.5 text-xs text-[#747B8C] dark:text-slate-400 leading-relaxed">
+                  <p className="mt-1.5 text-xs text-[#5E6576] dark:text-slate-400 leading-relaxed">
                     Cancel at least 2 hours before start for a 100% refund, or less than 2 hours before for a 50% refund rounded down.
                   </p>
                 </div>
@@ -354,7 +326,7 @@ export function LandingPage({
               <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-[#171A2B] dark:text-white">
                 Select a demo member to enter SkillSwap
               </h2>
-              <p className="mt-1 text-sm text-[#747B8C] dark:text-slate-400">
+              <p className="mt-1 text-sm text-[#5E6576] dark:text-slate-400">
                 Choose any student profile below to test booking, mentoring, cancellations, and ratings. You can switch members anytime inside the app.
               </p>
             </div>
@@ -362,7 +334,7 @@ export function LandingPage({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {state.members.map((member: Member) => {
-              const balance = getMemberBalance(state, member.id);
+              const balance = getBalance(member.id);
               return (
                 <button
                   key={member.id}
@@ -372,13 +344,7 @@ export function LandingPage({
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`w-11 h-11 rounded-xl border text-sm font-bold flex items-center justify-center ${getAvatarTone(
-                          member.id
-                        )}`}
-                      >
-                        {getMemberInitials(member.name)}
-                      </span>
+                      <MemberAvatar memberId={member.id} name={member.name} size="lg" />
                       <span className="px-2.5 py-1 rounded-lg bg-[#F0EEFF] dark:bg-[#635BFF]/20 text-xs font-mono font-bold text-[#635BFF] dark:text-[#A5A0FF] tabular-nums">
                         {balance} cr
                       </span>
@@ -386,7 +352,7 @@ export function LandingPage({
                     <h3 className="mt-4 text-base font-bold text-[#171A2B] dark:text-white">
                       {member.name}
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#747B8C] dark:text-slate-400">
+                    <p className="mt-0.5 text-xs text-[#5E6576] dark:text-slate-400">
                       {member.major}
                     </p>
                   </div>
@@ -403,7 +369,7 @@ export function LandingPage({
       </main>
 
       <footer className="border-t border-[#E8EAF0] dark:border-slate-800 bg-white dark:bg-slate-900 py-6">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#747B8C] dark:text-slate-400">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#5E6576] dark:text-slate-400">
           <p>
             SkillSwap · Teach What You Know. Learn What You Love. · Roll No:{' '}
             <span className="font-mono font-semibold text-[#171A2B] dark:text-white">

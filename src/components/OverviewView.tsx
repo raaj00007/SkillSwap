@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   Wallet,
   CalendarClock,
@@ -10,25 +10,24 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   RotateCcw,
-  Pencil,
-  Check,
 } from 'lucide-react';
-import { Member, NavTab, SkillOffer, SkillSwapState } from '../types/skillswap';
+import { LedgerEntry, Member, NavTab, SkillCategory, SkillOffer, SkillSwapState } from '../types/skillswap';
 import {
-  getActiveBookingsCount,
-  getMemberBalance,
-  getMemberLedger,
   getOfferAverageRating,
   getOpenSlotsCount,
   MAX_ACTIVE_BOOKINGS,
 } from '../engine/skillSwapEngine';
+import { useLiveClock } from '../hooks/useLiveClock';
 import { formatDateTimeRange, formatShortDateTime } from '../utils/formatters';
-import { getAvatarTone, getMemberInitials } from '../utils/categoryMedia';
+import { MemberAvatar } from './MemberAvatar';
+import { RollNumberEditor } from './RollNumberEditor';
 import { SkillThumbnail } from './SkillThumbnail';
 
 interface OverviewViewProps {
   state: SkillSwapState;
   activeMember: Member;
+  balance: number;
+  recentLedger: LedgerEntry[];
   onChangeTab: (tab: NavTab) => void;
   onSelectOffer: (offer: SkillOffer) => void;
   onUpdateRollNumber: (rollNumber: string) => void;
@@ -37,75 +36,71 @@ interface OverviewViewProps {
 export function OverviewView({
   state,
   activeMember,
+  balance,
+  recentLedger,
   onChangeTab,
   onSelectOffer,
   onUpdateRollNumber,
 }: OverviewViewProps) {
-  const [editingRoll, setEditingRoll] = useState(false);
-  const [rollDraft, setRollDraft] = useState(state.rollNumber);
-
-  const nowMs = Date.now();
-  const balance = getMemberBalance(state, activeMember.id);
-  const activeBookingsCount = getActiveBookingsCount(state, activeMember.id);
+  const nowMs = useLiveClock();
   const firstName = activeMember.name.split(' ')[0];
 
-  const teachingOffers = useMemo(
-    () => state.offers.filter((o) => o.mentorId === activeMember.id),
+  const teachingOffersCount = useMemo(
+    () => state.offers.filter((o) => o.mentorId === activeMember.id).length,
     [state.offers, activeMember.id]
   );
 
-  const completedTaughtCount = useMemo(
-    () =>
-      state.bookings.filter(
-        (b) => b.mentorId === activeMember.id && b.status === 'Completed'
-      ).length,
-    [state.bookings, activeMember.id]
-  );
+  const {
+    completedTaughtCount,
+    skillsLearnedCount,
+    upcomingSessions,
+    bookedCategories,
+  } = useMemo(() => {
+    let taught = 0;
+    let learned = 0;
+    const upcoming: typeof state.bookings = [];
+    const cats = new Set<SkillCategory>();
 
-  const skillsLearnedCount = useMemo(
-    () =>
-      state.bookings.filter(
-        (b) => b.learnerId === activeMember.id && b.status === 'Completed'
-      ).length,
-    [state.bookings, activeMember.id]
-  );
+    for (const b of state.bookings) {
+      if (b.mentorId === activeMember.id && b.status === 'Completed') {
+        taught += 1;
+      }
+      if (b.learnerId === activeMember.id) {
+        cats.add(b.category);
+        if (b.status === 'Completed') learned += 1;
+        else if (b.status === 'Booked') upcoming.push(b);
+      }
+    }
 
-  const upcomingSessions = useMemo(
-    () =>
-      state.bookings
-        .filter((b) => b.learnerId === activeMember.id && b.status === 'Booked')
-        .slice()
-        .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()),
-    [state.bookings, activeMember.id]
-  );
+    upcoming.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+    return {
+      completedTaughtCount: taught,
+      skillsLearnedCount: learned,
+      upcomingSessions: upcoming,
+      bookedCategories: cats,
+    };
+  }, [state.bookings, activeMember.id]);
 
-  const recentLedger = useMemo(
-    () => getMemberLedger(state, activeMember.id).slice(0, 4),
-    [state, activeMember.id]
-  );
+  const activeBookingsCount = upcomingSessions.length;
+  const recentFourLedger = useMemo(() => recentLedger.slice(0, 4), [recentLedger]);
 
-  const recommendedSkills = useMemo(() => {
-    const bookedCats = new Set(
-      state.bookings
-        .filter((b) => b.learnerId === activeMember.id)
-        .map((b) => b.category)
-    );
+  const { recommendedSkills, popularSkills } = useMemo(() => {
     const openOffers = state.offers.filter(
       (o) => o.mentorId !== activeMember.id && getOpenSlotsCount(o, nowMs) > 0
     );
-    if (bookedCats.size > 0) {
-      const catMatches = openOffers.filter((o) => bookedCats.has(o.category));
-      if (catMatches.length >= 2) return catMatches.slice(0, 3);
-    }
-    return openOffers
+    const byRating = openOffers
       .slice()
-      .sort((a, b) => getOfferAverageRating(b).average - getOfferAverageRating(a).average)
-      .slice(0, 3);
-  }, [state.offers, state.bookings, activeMember.id, nowMs]);
+      .sort((a, b) => getOfferAverageRating(b).average - getOfferAverageRating(a).average);
 
-  const popularSkills = useMemo(() => {
-    return state.offers
-      .filter((o) => o.mentorId !== activeMember.id && getOpenSlotsCount(o, nowMs) > 0)
+    const catMatches =
+      bookedCategories.size > 0
+        ? byRating.filter((o) => bookedCategories.has(o.category))
+        : [];
+
+    const recommended =
+      catMatches.length >= 2 ? catMatches.slice(0, 3) : byRating.slice(0, 3);
+
+    const popular = openOffers
       .slice()
       .sort(
         (a, b) =>
@@ -113,15 +108,9 @@ export function OverviewView({
           getOfferAverageRating(b).average - getOfferAverageRating(a).average
       )
       .slice(0, 4);
-  }, [state.offers, activeMember.id, nowMs]);
 
-  const handleSaveRoll = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = rollDraft.trim() || 'SOT26-PWIOI';
-    onUpdateRollNumber(cleaned);
-    setRollDraft(cleaned);
-    setEditingRoll(false);
-  };
+    return { recommendedSkills: recommended, popularSkills: popular };
+  }, [state.offers, activeMember.id, nowMs, bookedCategories]);
 
   return (
     <div className="space-y-8">
@@ -131,52 +120,17 @@ export function OverviewView({
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#171A2B] dark:text-white">
             Welcome back, {firstName}!
           </h1>
-          <p className="mt-1.5 text-sm sm:text-base text-[#747B8C] dark:text-slate-400">
+          <p className="mt-1.5 text-sm sm:text-base text-[#5E6576] dark:text-slate-400">
             Ready to share your knowledge or discover something new?
           </p>
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[#747B8C] dark:text-slate-400">
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[#5E6576] dark:text-slate-400">
             <span>{activeMember.major}</span>
             <span aria-hidden="true">·</span>
-            {editingRoll ? (
-              <form onSubmit={handleSaveRoll} className="inline-flex items-center gap-2">
-                <label htmlFor="overview-roll-input" className="sr-only">
-                  Roll Number
-                </label>
-                <input
-                  id="overview-roll-input"
-                  type="text"
-                  value={rollDraft}
-                  onChange={(e) => setRollDraft(e.target.value)}
-                  className="h-7 px-2.5 text-xs font-mono rounded-lg border border-[#635BFF] bg-white dark:bg-slate-800 text-[#171A2B] dark:text-white focus:outline-none"
-                  autoFocus
-                />
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#635BFF] hover:underline cursor-pointer"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  Save
-                </button>
-              </form>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#171A2B] dark:text-slate-200">
-                <span>Roll No:</span>
-                <span className="font-mono font-semibold text-[#635BFF] dark:text-[#A5A0FF]">
-                  {state.rollNumber}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRollDraft(state.rollNumber);
-                    setEditingRoll(true);
-                  }}
-                  aria-label="Edit Roll Number"
-                  className="p-0.5 text-[#747B8C] hover:text-[#171A2B] dark:hover:text-white cursor-pointer"
-                >
-                  <Pencil className="w-3 h-3" />
-                </button>
-              </span>
-            )}
+            <RollNumberEditor
+              rollNumber={state.rollNumber}
+              onSave={onUpdateRollNumber}
+              inputId="overview-roll-input"
+            />
           </div>
         </div>
 
@@ -203,7 +157,7 @@ export function OverviewView({
       <section aria-label="Member summary metrics" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
         <div className="bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-2xl p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#747B8C] dark:text-slate-400">
+            <span className="text-xs font-medium text-[#5E6576] dark:text-slate-400">
               Available Credits
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#F0EEFF] dark:bg-[#635BFF]/20 text-[#635BFF] dark:text-[#A5A0FF] flex items-center justify-center">
@@ -213,14 +167,14 @@ export function OverviewView({
           <p className="mt-3 text-3xl font-bold font-mono text-[#171A2B] dark:text-white tabular-nums">
             {balance}
           </p>
-          <p className="mt-1 text-xs text-[#747B8C] dark:text-slate-400">
+          <p className="mt-1 text-xs text-[#5E6576] dark:text-slate-400">
             Reconciled from {activeMember.startingCredits} starting credits
           </p>
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-2xl p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#747B8C] dark:text-slate-400">
+            <span className="text-xs font-medium text-[#5E6576] dark:text-slate-400">
               Upcoming Sessions
             </span>
             <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center">
@@ -229,16 +183,16 @@ export function OverviewView({
           </div>
           <p className="mt-3 text-3xl font-bold font-mono text-[#171A2B] dark:text-white tabular-nums">
             {activeBookingsCount}
-            <span className="text-base font-normal text-[#747B8C]"> / {MAX_ACTIVE_BOOKINGS}</span>
+            <span className="text-base font-normal text-[#5E6576]"> / {MAX_ACTIVE_BOOKINGS}</span>
           </p>
-          <p className="mt-1 text-xs text-[#747B8C] dark:text-slate-400">
+          <p className="mt-1 text-xs text-[#5E6576] dark:text-slate-400">
             Maximum 3 active learner bookings
           </p>
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-2xl p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#747B8C] dark:text-slate-400">
+            <span className="text-xs font-medium text-[#5E6576] dark:text-slate-400">
               Active Skill Offers
             </span>
             <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center">
@@ -246,16 +200,16 @@ export function OverviewView({
             </div>
           </div>
           <p className="mt-3 text-3xl font-bold font-mono text-[#171A2B] dark:text-white tabular-nums">
-            {teachingOffers.length}
+            {teachingOffersCount}
           </p>
-          <p className="mt-1 text-xs text-[#747B8C] dark:text-slate-400 tabular-nums">
+          <p className="mt-1 text-xs text-[#5E6576] dark:text-slate-400 tabular-nums">
             {completedTaughtCount} taught sessions completed
           </p>
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-2xl p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#747B8C] dark:text-slate-400">
+            <span className="text-xs font-medium text-[#5E6576] dark:text-slate-400">
               Completed Sessions
             </span>
             <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-[#16A36A] flex items-center justify-center">
@@ -265,7 +219,7 @@ export function OverviewView({
           <p className="mt-3 text-3xl font-bold font-mono text-[#171A2B] dark:text-white tabular-nums">
             {skillsLearnedCount + completedTaughtCount}
           </p>
-          <p className="mt-1 text-xs text-[#747B8C] dark:text-slate-400">
+          <p className="mt-1 text-xs text-[#5E6576] dark:text-slate-400">
             {skillsLearnedCount} learned · {completedTaughtCount} taught
           </p>
         </div>
@@ -278,7 +232,7 @@ export function OverviewView({
             <h2 className="text-lg font-bold text-[#171A2B] dark:text-white">
               Recommended For You
             </h2>
-            <p className="text-xs text-[#747B8C] dark:text-slate-400">
+            <p className="text-xs text-[#5E6576] dark:text-slate-400">
               Curated open offers matched to your learning history and ratings
             </p>
           </div>
@@ -319,13 +273,7 @@ export function OverviewView({
                       {offer.title}
                     </h3>
                     <div className="mt-3 flex items-center gap-2">
-                      <span
-                        className={`w-6 h-6 rounded-lg border text-[10px] font-bold flex items-center justify-center ${getAvatarTone(
-                          offer.mentorId
-                        )}`}
-                      >
-                        {getMemberInitials(offer.mentorName)}
-                      </span>
+                      <MemberAvatar memberId={offer.mentorId} name={offer.mentorName} size="xs" />
                       <span className="text-xs font-medium text-[#777E90] dark:text-slate-400">
                         {offer.mentorName}
                       </span>
@@ -393,13 +341,7 @@ export function OverviewView({
                   className="p-4 sm:px-6 flex items-center justify-between gap-4 hover:bg-[#F8F9FC]/60 dark:hover:bg-slate-800/40 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`w-9 h-9 rounded-xl border text-xs font-bold flex items-center justify-center shrink-0 ${getAvatarTone(
-                        b.mentorId
-                      )}`}
-                    >
-                      {getMemberInitials(b.mentorName)}
-                    </span>
+                    <MemberAvatar memberId={b.mentorId} name={b.mentorName} size="md" />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[#171A2B] dark:text-white truncate">
                         {b.skillTitle}
@@ -438,18 +380,18 @@ export function OverviewView({
               Open Wallet
             </button>
           </div>
-          {recentLedger.length === 0 ? (
+          {recentFourLedger.length === 0 ? (
             <div className="p-8 text-center my-auto">
               <p className="text-sm font-semibold text-[#171A2B] dark:text-white">
                 No credit activity yet
               </p>
-              <p className="mt-1 text-xs text-[#777E90] dark:text-slate-400">
+              <p className="mt-1 text-xs text-[#5E6576] dark:text-slate-400">
                 Your starting balance is {activeMember.startingCredits} credits. Bookings and mentor earnings appear here.
               </p>
             </div>
           ) : (
             <div className="divide-y divide-[#E8EAF0] dark:divide-slate-800">
-              {recentLedger.map((entry) => (
+              {recentFourLedger.map((entry) => (
                 <div
                   key={entry.id}
                   className="p-4 sm:px-6 flex items-center justify-between gap-4 hover:bg-[#F8F9FC]/60 dark:hover:bg-slate-800/40 transition-colors"

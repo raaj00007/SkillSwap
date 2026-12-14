@@ -1,4 +1,11 @@
 import {
+  MAX_OFFER_DESCRIPTION_LENGTH,
+  MAX_OFFER_TITLE_LENGTH,
+  MAX_SLOTS_PER_OFFER,
+  SKILL_CATEGORIES,
+  SKILL_LEVELS,
+} from '../constants/skillswap';
+import {
   ActionResult,
   Booking,
   LedgerEntry,
@@ -9,17 +16,69 @@ import {
   SkillSwapState,
   TimeSlot,
 } from '../types/skillswap';
+import { sanitizeText } from '../utils/sanitize';
 
 export const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 export const MAX_ACTIVE_BOOKINGS = 3;
 
+export interface WalletSummary {
+  startingCredits: number;
+  ledgerNet: number;
+  balance: number;
+  totalEarned: number;
+  totalSpent: number;
+  totalRefunded: number;
+}
+
 export function getMemberBalance(state: SkillSwapState, memberId: string): number {
   const member = state.members.find((m) => m.id === memberId);
   if (!member) return 0;
-  const ledgerSum = state.ledger
-    .filter((entry) => entry.memberId === memberId)
-    .reduce((sum, entry) => sum + entry.amount, 0);
+  let ledgerSum = 0;
+  for (const entry of state.ledger) {
+    if (entry.memberId === memberId) ledgerSum += entry.amount;
+  }
   return member.startingCredits + ledgerSum;
+}
+
+export function getMemberBalancesMap(state: SkillSwapState): Map<string, number> {
+  const balances = new Map<string, number>();
+  for (const member of state.members) {
+    balances.set(member.id, member.startingCredits);
+  }
+  for (const entry of state.ledger) {
+    const current = balances.get(entry.memberId);
+    if (current !== undefined) {
+      balances.set(entry.memberId, current + entry.amount);
+    }
+  }
+  return balances;
+}
+
+export function getWalletSummary(state: SkillSwapState, memberId: string): WalletSummary {
+  const member = state.members.find((m) => m.id === memberId);
+  const startingCredits = member?.startingCredits ?? 0;
+  const entries = state.ledger.filter((entry) => entry.memberId === memberId);
+
+  let ledgerNet = 0;
+  let totalEarned = 0;
+  let totalSpent = 0;
+  let totalRefunded = 0;
+
+  for (const entry of entries) {
+    ledgerNet += entry.amount;
+    if (entry.type === 'earning') totalEarned += entry.amount;
+    else if (entry.type === 'booking') totalSpent += Math.abs(entry.amount);
+    else if (entry.type === 'refund') totalRefunded += entry.amount;
+  }
+
+  return {
+    startingCredits,
+    ledgerNet,
+    balance: startingCredits + ledgerNet,
+    totalEarned,
+    totalSpent,
+    totalRefunded,
+  };
 }
 
 export function getMemberLedger(state: SkillSwapState, memberId: string): LedgerEntry[] {
@@ -27,6 +86,16 @@ export function getMemberLedger(state: SkillSwapState, memberId: string): Ledger
     .filter((entry) => entry.memberId === memberId)
     .slice()
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+}
+
+export function assertLedgerIntegrity(state: SkillSwapState): boolean {
+  return state.members.every((member) => {
+    const summary = getWalletSummary(state, member.id);
+    return (
+      summary.balance === summary.startingCredits + summary.ledgerNet &&
+      summary.balance >= 0
+    );
+  });
 }
 
 export function getActiveBookingsCount(state: SkillSwapState, learnerId: string): number {
@@ -462,12 +531,28 @@ export function createOffer(
     return { ok: false, state, message: 'Mentor account not found.' };
   }
 
-  const trimmedTitle = input.title.trim();
+  const trimmedTitle = sanitizeText(input.title, MAX_OFFER_TITLE_LENGTH);
   if (trimmedTitle.length < 3) {
     return {
       ok: false,
       state,
       message: 'Please enter a descriptive skill title (at least 3 characters).',
+    };
+  }
+
+  if (!SKILL_CATEGORIES.includes(input.category)) {
+    return {
+      ok: false,
+      state,
+      message: 'Please select a valid skill category.',
+    };
+  }
+
+  if (!SKILL_LEVELS.includes(input.level)) {
+    return {
+      ok: false,
+      state,
+      message: 'Please select a valid skill level.',
     };
   }
 
@@ -492,6 +577,14 @@ export function createOffer(
       ok: false,
       state,
       message: 'At least one valid future time slot is required.',
+    };
+  }
+
+  if (input.slotStartTimes.length > MAX_SLOTS_PER_OFFER) {
+    return {
+      ok: false,
+      state,
+      message: `An offer can include at most ${MAX_SLOTS_PER_OFFER} time slots at once.`,
     };
   }
 
@@ -540,13 +633,19 @@ export function createOffer(
     (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
   );
 
+  const sanitizedDescription = sanitizeText(
+    input.description,
+    MAX_OFFER_DESCRIPTION_LENGTH,
+    true
+  );
+
   const newOffer: SkillOffer = {
     id: offerId,
     mentorId: mentor.id,
     mentorName: mentor.name,
     title: trimmedTitle,
     description:
-      input.description.trim() ||
+      sanitizedDescription ||
       `1-on-1 peer session covering ${trimmedTitle} (${input.level} level).`,
     category: input.category,
     level: input.level,

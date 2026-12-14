@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Sun, Moon, RotateCcw, Check, ShieldCheck, UserCheck } from 'lucide-react';
+import { DEFAULT_ROLL_NUMBER, MAX_ROLL_NUMBER_LENGTH } from '../constants/skillswap';
 import { Member, SkillSwapState } from '../types/skillswap';
-import { getMemberBalance } from '../engine/skillSwapEngine';
-import { getAvatarTone, getMemberInitials } from '../utils/categoryMedia';
+import { sanitizeRollNumber } from '../utils/sanitize';
+import { MemberAvatar } from './MemberAvatar';
 
 interface SettingsViewProps {
   state: SkillSwapState;
   activeMember: Member;
+  getBalance: (memberId: string) => number;
   theme: 'light' | 'dark';
   onChangeTheme: (theme: 'light' | 'dark') => void;
   onUpdateRollNumber: (rollNumber: string) => void;
@@ -17,6 +19,7 @@ interface SettingsViewProps {
 export function SettingsView({
   state,
   activeMember,
+  getBalance,
   theme,
   onChangeTheme,
   onUpdateRollNumber,
@@ -25,14 +28,26 @@ export function SettingsView({
 }: SettingsViewProps) {
   const [rollDraft, setRollDraft] = useState(state.rollNumber);
   const [savedNotice, setSavedNotice] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setRollDraft(state.rollNumber);
+  }, [state.rollNumber]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const handleSaveRoll = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = rollDraft.trim() || 'SOT26-PWIOI';
+    const cleaned = sanitizeRollNumber(rollDraft, DEFAULT_ROLL_NUMBER);
     onUpdateRollNumber(cleaned);
     setRollDraft(cleaned);
     setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2000);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setSavedNotice(false), 2000);
   };
 
   return (
@@ -62,6 +77,7 @@ export function SettingsView({
             <input
               id="settings-roll"
               type="text"
+              maxLength={MAX_ROLL_NUMBER_LENGTH}
               value={rollDraft}
               onChange={(e) => setRollDraft(e.target.value)}
               className="w-full h-10 px-3.5 text-sm font-mono rounded-xl border border-[#E8EAF0] dark:border-slate-700 bg-[#F8F9FC] dark:bg-slate-800/70 text-[#171A2B] dark:text-white focus:outline-none focus:border-[#635BFF]"
@@ -94,14 +110,19 @@ export function SettingsView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 p-1 bg-[#F8F9FC] dark:bg-slate-800 border border-[#E8EAF0] dark:border-slate-700 rounded-xl self-start sm:self-auto">
+        <div
+          role="group"
+          aria-label="Interface theme"
+          className="flex items-center gap-2 p-1 bg-[#F8F9FC] dark:bg-slate-800 border border-[#E8EAF0] dark:border-slate-700 rounded-xl self-start sm:self-auto"
+        >
           <button
             type="button"
             onClick={() => onChangeTheme('light')}
+            aria-pressed={theme === 'light'}
             className={`px-3.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
               theme === 'light'
                 ? 'bg-white text-[#635BFF] shadow-xs'
-                : 'text-[#777E90] hover:text-[#171A2B] dark:hover:text-white'
+                : 'text-[#5E6576] hover:text-[#171A2B] dark:hover:text-white'
             }`}
           >
             <Sun className="w-3.5 h-3.5" />
@@ -110,10 +131,11 @@ export function SettingsView({
           <button
             type="button"
             onClick={() => onChangeTheme('dark')}
+            aria-pressed={theme === 'dark'}
             className={`px-3.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
               theme === 'dark'
                 ? 'bg-slate-900 text-[#A5A0FF] shadow-xs'
-                : 'text-[#777E90] hover:text-[#171A2B] dark:hover:text-white'
+                : 'text-[#5E6576] hover:text-[#171A2B] dark:hover:text-white'
             }`}
           >
             <Moon className="w-3.5 h-3.5" />
@@ -133,7 +155,7 @@ export function SettingsView({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {state.members.map((m) => {
             const isActive = m.id === activeMember.id;
-            const bal = getMemberBalance(state, m.id);
+            const bal = getBalance(m.id);
             return (
               <button
                 key={m.id}
@@ -146,13 +168,7 @@ export function SettingsView({
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className={`w-9 h-9 rounded-xl border text-xs font-bold flex items-center justify-center shrink-0 ${getAvatarTone(
-                      m.id
-                    )}`}
-                  >
-                    {getMemberInitials(m.name)}
-                  </span>
+                  <MemberAvatar memberId={m.id} name={m.name} size="md" />
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-[#171A2B] dark:text-white truncate">
                       {m.name}

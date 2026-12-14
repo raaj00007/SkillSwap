@@ -28,7 +28,9 @@ import {
   getOfferAverageRating,
   getOpenSlotsCount,
 } from '../engine/skillSwapEngine';
-import { getAvatarTone, getMemberInitials } from '../utils/categoryMedia';
+import { SKILL_LEVELS } from '../constants/skillswap';
+import { useLiveClock } from '../hooks/useLiveClock';
+import { MemberAvatar } from './MemberAvatar';
 import { SkillThumbnail } from './SkillThumbnail';
 
 interface MarketplaceViewProps {
@@ -56,12 +58,7 @@ const CATEGORY_CHIPS: {
   { id: 'Academics', label: 'Academics', icon: BookOpen },
 ];
 
-const LEVELS: ('All' | SkillLevel)[] = [
-  'All',
-  'Beginner',
-  'Intermediate',
-  'Advanced',
-];
+const LEVELS: ('All' | SkillLevel)[] = ['All', ...SKILL_LEVELS];
 
 export function MarketplaceView({
   state,
@@ -76,7 +73,7 @@ export function MarketplaceView({
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [showLeaderboard, setShowLeaderboard] = useState(false);
 
-  const nowMs = Date.now();
+  const nowMs = useLiveClock();
 
   const mentorLeaderboard = useMemo(() => {
     const counts = new Map<string, { member: Member; completed: number; earned: number }>();
@@ -135,7 +132,7 @@ export function MarketplaceView({
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#171A2B] dark:text-white">
             Discover Your Next Skill
           </h1>
-          <p className="mt-1 text-sm text-[#747B8C] dark:text-slate-400">
+          <p className="mt-1 text-sm text-[#5E6576] dark:text-slate-400">
             Learn from your peers. Grow together.
           </p>
         </div>
@@ -143,6 +140,7 @@ export function MarketplaceView({
         <button
           type="button"
           onClick={() => setShowLeaderboard((v) => !v)}
+          aria-expanded={showLeaderboard}
           className={`h-10 px-4 text-sm font-semibold rounded-xl border transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto ${
             showLeaderboard
               ? 'border-[#635BFF] bg-[#F0EEFF] text-[#635BFF] dark:bg-[#635BFF]/20 dark:text-[#A5A0FF]'
@@ -161,7 +159,7 @@ export function MarketplaceView({
             <h2 className="text-sm font-bold text-[#171A2B] dark:text-white">
               Top Mentors by Completed Sessions
             </h2>
-            <span className="text-xs text-[#747B8C] dark:text-slate-400">
+            <span className="text-xs text-[#5E6576] dark:text-slate-400">
               Credits earned only upon session completion
             </span>
           </div>
@@ -171,7 +169,7 @@ export function MarketplaceView({
                 key={item.member.id}
                 className="p-3.5 rounded-xl border border-[#E8EAF0] dark:border-slate-800 bg-[#F7F8FC] dark:bg-slate-800/50"
               >
-                <div className="flex items-center justify-between text-xs text-[#747B8C] dark:text-slate-400">
+                <div className="flex items-center justify-between text-xs text-[#5E6576] dark:text-slate-400">
                   <span className="font-mono font-bold text-[#635BFF] dark:text-[#A5A0FF]">
                     #{idx + 1}
                   </span>
@@ -180,7 +178,7 @@ export function MarketplaceView({
                 <p className="mt-1.5 text-sm font-semibold text-[#171A2B] dark:text-white truncate">
                   {item.member.name}
                 </p>
-                <p className="mt-0.5 text-xs text-[#747B8C] dark:text-slate-400 tabular-nums">
+                <p className="mt-0.5 text-xs text-[#5E6576] dark:text-slate-400 tabular-nums">
                   {item.completed} completed {item.completed === 1 ? 'session' : 'sessions'}
                 </p>
               </div>
@@ -202,10 +200,11 @@ export function MarketplaceView({
               key={chip.id}
               type="button"
               onClick={() => setCategoryFilter(chip.id)}
+              aria-pressed={isSelected}
               className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
                 isSelected
                   ? 'bg-[#635BFF] border-[#635BFF] text-white shadow-xs shadow-[#635BFF]/20'
-                  : 'bg-white dark:bg-slate-900 border-[#E8EAF0] dark:border-slate-800 text-[#747B8C] dark:text-slate-300 hover:border-[#635BFF]/40 hover:text-[#171A2B] dark:hover:text-white'
+                  : 'bg-white dark:bg-slate-900 border-[#E8EAF0] dark:border-slate-800 text-[#5E6576] dark:text-slate-300 hover:border-[#635BFF]/40 hover:text-[#171A2B] dark:hover:text-white'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -222,7 +221,7 @@ export function MarketplaceView({
       >
         <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center">
           <div className="relative flex-1">
-            <Search className="w-4.5 h-4.5 text-[#747B8C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4.5 h-4.5 text-[#5E6576] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <label htmlFor="marketplace-search-input" className="sr-only">
               Search by skill title or mentor name
             </label>
@@ -232,7 +231,7 @@ export function MarketplaceView({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search by skill title or mentor name..."
-              className="w-full h-11 pl-10 pr-4 text-sm rounded-xl border border-[#E8EAF0] dark:border-slate-700 bg-[#F7F8FC] dark:bg-slate-800/70 text-[#171A2B] dark:text-white placeholder:text-[#747B8C] focus:outline-none focus:border-[#635BFF] focus:bg-white dark:focus:bg-slate-900 transition-colors"
+              className="w-full h-11 pl-10 pr-4 text-sm rounded-xl border border-[#E8EAF0] dark:border-slate-700 bg-[#F7F8FC] dark:bg-slate-800/70 text-[#171A2B] dark:text-white placeholder:text-[#5E6576] focus:outline-none focus:border-[#635BFF] focus:bg-white dark:focus:bg-slate-900 transition-colors"
             />
           </div>
 
@@ -274,7 +273,7 @@ export function MarketplaceView({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <ArrowUpDown className="w-4 h-4 text-[#747B8C] hidden sm:block" />
+              <ArrowUpDown className="w-4 h-4 text-[#5E6576] hidden sm:block" />
               <label htmlFor="mp-sort" className="sr-only">
                 Sort offers
               </label>
@@ -293,7 +292,7 @@ export function MarketplaceView({
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-xs text-[#747B8C] dark:text-slate-400 pt-1">
+        <div className="flex items-center justify-between text-xs text-[#5E6576] dark:text-slate-400 pt-1">
           <span>
             Showing{' '}
             <strong className="font-mono text-[#171A2B] dark:text-white">
@@ -324,7 +323,7 @@ export function MarketplaceView({
           <p className="text-base font-bold text-[#171A2B] dark:text-white">
             No matching skill offers found
           </p>
-          <p className="mt-1 text-sm text-[#747B8C] dark:text-slate-400">
+          <p className="mt-1 text-sm text-[#5E6576] dark:text-slate-400">
             Try searching a different skill or clearing your category and level filters.
           </p>
           <button
@@ -373,7 +372,7 @@ export function MarketplaceView({
                         <span className="px-2.5 py-0.5 rounded-lg bg-[#F0EEFF] dark:bg-[#635BFF]/20 text-[#635BFF] dark:text-[#A5A0FF]">
                           {offer.category}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-lg bg-[#F7F8FC] dark:bg-slate-800 text-[#747B8C] dark:text-slate-300 border border-[#E8EAF0] dark:border-slate-700">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-[#F7F8FC] dark:bg-slate-800 text-[#5E6576] dark:text-slate-300 border border-[#E8EAF0] dark:border-slate-700">
                           {offer.level}
                         </span>
                       </div>
@@ -388,19 +387,13 @@ export function MarketplaceView({
                       {offer.title}
                     </h3>
 
-                    <p className="mt-1.5 text-sm text-[#747B8C] dark:text-slate-400 line-clamp-2 leading-relaxed">
+                    <p className="mt-1.5 text-sm text-[#5E6576] dark:text-slate-400 line-clamp-2 leading-relaxed">
                       {offer.description}
                     </p>
 
                     <div className="mt-4 flex items-center justify-between">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={`w-7 h-7 rounded-lg border text-[11px] font-bold flex items-center justify-center shrink-0 ${getAvatarTone(
-                            offer.mentorId
-                          )}`}
-                        >
-                          {getMemberInitials(offer.mentorName)}
-                        </span>
+                        <MemberAvatar memberId={offer.mentorId} name={offer.mentorName} size="sm" />
                         <span className="text-xs font-medium text-[#171A2B] dark:text-slate-200 truncate">
                           {offer.mentorName}
                           {isOwnOffer && (
@@ -411,7 +404,7 @@ export function MarketplaceView({
                         </span>
                       </div>
 
-                      <span className="inline-flex items-center gap-1 text-xs font-mono text-[#747B8C] dark:text-slate-400 tabular-nums shrink-0">
+                      <span className="inline-flex items-center gap-1 text-xs font-mono text-[#5E6576] dark:text-slate-400 tabular-nums shrink-0">
                         <Clock className="w-3.5 h-3.5" />
                         {offer.duration} min
                       </span>
@@ -442,7 +435,7 @@ export function MarketplaceView({
                       type="button"
                       disabled
                       aria-disabled="true"
-                      className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-[#747B8C] cursor-not-allowed whitespace-nowrap shrink-0"
+                      className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-[#5E6576] cursor-not-allowed whitespace-nowrap shrink-0"
                     >
                       Fully Booked
                     </button>

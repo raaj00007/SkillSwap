@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import { Calendar, List, Star, Clock, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Booking, BookingStatus, Member, SkillSwapState } from '../types/skillswap';
 import { previewCancellationRefund } from '../engine/skillSwapEngine';
+import { useLiveClock } from '../hooks/useLiveClock';
 import {
   formatDateTimeRange,
   formatDayKey,
   formatRelativeHint,
 } from '../utils/formatters';
-import { getAvatarTone, getMemberInitials } from '../utils/categoryMedia';
+import { MemberAvatar } from './MemberAvatar';
 
 interface MySessionsViewProps {
   state: SkillSwapState;
@@ -40,7 +41,7 @@ export function MySessionsView({
   const [activeTab, setActiveTab] = useState<SessionTab>('All');
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
 
-  const nowMs = Date.now();
+  const nowMs = useLiveClock();
   const statusFilter = TAB_TO_STATUS[activeTab];
 
   const allLearnerBookings = useMemo(
@@ -81,14 +82,19 @@ export function MySessionsView({
         </div>
 
         {/* View Mode Switch */}
-        <div className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-xl self-start sm:self-auto shadow-xs">
+        <div
+          role="group"
+          aria-label="Session view mode"
+          className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-xl self-start sm:self-auto shadow-xs"
+        >
           <button
             type="button"
             onClick={() => setViewMode('list')}
+            aria-pressed={viewMode === 'list'}
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
               viewMode === 'list'
                 ? 'bg-[#F0EEFF] text-[#635BFF] dark:bg-[#635BFF]/20 dark:text-[#A5A0FF]'
-                : 'text-[#777E90] hover:text-[#171A2B] dark:hover:text-white'
+                : 'text-[#5E6576] hover:text-[#171A2B] dark:hover:text-white'
             }`}
           >
             <List className="w-3.5 h-3.5" />
@@ -97,10 +103,11 @@ export function MySessionsView({
           <button
             type="button"
             onClick={() => setViewMode('calendar')}
+            aria-pressed={viewMode === 'calendar'}
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
               viewMode === 'calendar'
                 ? 'bg-[#F0EEFF] text-[#635BFF] dark:bg-[#635BFF]/20 dark:text-[#A5A0FF]'
-                : 'text-[#777E90] hover:text-[#171A2B] dark:hover:text-white'
+                : 'text-[#5E6576] hover:text-[#171A2B] dark:hover:text-white'
             }`}
           >
             <Calendar className="w-3.5 h-3.5" />
@@ -111,7 +118,7 @@ export function MySessionsView({
 
       {/* Modern Tabs */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-2xl p-2 shadow-xs">
-        <div className="flex flex-wrap items-center gap-1">
+        <div role="tablist" aria-label="Filter sessions by status" className="flex flex-wrap items-center gap-1">
           {(['All', 'Upcoming', 'Completed', 'Cancelled'] as SessionTab[]).map((tab) => {
             const count =
               tab === 'All'
@@ -122,11 +129,13 @@ export function MySessionsView({
               <button
                 key={tab}
                 type="button"
+                role="tab"
+                aria-selected={isSelected}
                 onClick={() => setActiveTab(tab)}
                 className={`px-4 py-2 text-xs font-semibold rounded-xl cursor-pointer transition-colors whitespace-nowrap inline-flex items-center gap-2 ${
                   isSelected
                     ? 'bg-[#635BFF] text-white shadow-xs'
-                    : 'text-[#777E90] hover:text-[#171A2B] hover:bg-[#F8F9FC] dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800'
+                    : 'text-[#5E6576] hover:text-[#171A2B] hover:bg-[#F8F9FC] dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800'
                 }`}
               >
                 <span>{tab}</span>
@@ -225,13 +234,7 @@ function SessionCard({
   return (
     <article className="bg-white dark:bg-slate-900 border border-[#E8EAF0] dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
       <div className="flex items-start gap-4 min-w-0">
-        <span
-          className={`w-11 h-11 rounded-xl border text-sm font-bold flex items-center justify-center shrink-0 ${getAvatarTone(
-            booking.mentorId
-          )}`}
-        >
-          {getMemberInitials(booking.mentorName)}
-        </span>
+        <MemberAvatar memberId={booking.mentorId} name={booking.mentorName} size="lg" />
 
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -249,7 +252,7 @@ function SessionCard({
             >
               {booking.status === 'Completed' && <CheckCircle2 className="w-3 h-3" />}
               {booking.status === 'Cancelled' && <AlertCircle className="w-3 h-3" />}
-              {booking.status === 'Booked' ? 'Upcoming' : booking.status}
+              {booking.status}
             </span>
             <span className="text-[#777E90] dark:text-slate-400">
               {booking.category} · {booking.duration} min

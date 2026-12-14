@@ -1,6 +1,7 @@
+import { useEffect } from 'react';
 import {
   LayoutDashboard,
-  Compass,
+  Home,
   CalendarCheck,
   Wallet,
   GraduationCap,
@@ -10,7 +11,7 @@ import {
   Repeat,
 } from 'lucide-react';
 import { Member, NavTab } from '../types/skillswap';
-import { getAvatarTone, getMemberInitials } from '../utils/categoryMedia';
+import { MemberAvatar } from './MemberAvatar';
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -27,7 +28,7 @@ interface SidebarProps {
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'marketplace', label: 'Skill Marketplace', icon: Compass },
+  { id: 'marketplace', label: 'Home', icon: Home },
   { id: 'wallet', label: 'Credit Wallet', icon: Wallet },
   { id: 'sessions', label: 'My Sessions', icon: CalendarCheck },
   { id: 'mentor', label: 'Mentor Desk', icon: GraduationCap },
@@ -46,6 +47,15 @@ export function Sidebar({
   onToggleCollapse,
   onSwitchMemberLanding,
 }: SidebarProps) {
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [mobileOpen, onCloseMobile]);
+
   const handleNavClick = (tab: NavTab) => {
     onChangeTab(tab);
     onCloseMobile();
@@ -107,10 +117,12 @@ export function Sidebar({
                   type="button"
                   onClick={() => handleNavClick(item.id)}
                   title={isCompact ? item.label : undefined}
+                  aria-label={isCompact ? item.label : undefined}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'bg-[#F0EEFF] text-[#635BFF] dark:bg-[#635BFF]/20 dark:text-[#A5A0FF]'
-                      : 'text-[#747B8C] hover:text-[#171A2B] hover:bg-[#F7F8FC] dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/60'
+                      : 'text-[#5E6576] hover:text-[#171A2B] hover:bg-[#F7F8FC] dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/60'
                   } ${isCompact ? 'justify-center px-2' : ''}`}
                 >
                   <Icon
@@ -130,13 +142,7 @@ export function Sidebar({
           <div className="p-4 border-t border-[#E8EAF0] dark:border-slate-800 space-y-3">
             <div className="rounded-2xl bg-[#F7F8FC] dark:bg-slate-800/60 border border-[#E8EAF0] dark:border-slate-700/70 p-3.5 space-y-3">
               <div className="flex items-center gap-2.5">
-                <span
-                  className={`w-9 h-9 rounded-xl border text-xs font-bold flex items-center justify-center shrink-0 ${getAvatarTone(
-                    activeMember.id
-                  )}`}
-                >
-                  {getMemberInitials(activeMember.name)}
-                </span>
+                <MemberAvatar memberId={activeMember.id} name={activeMember.name} size="md" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-[#171A2B] dark:text-white truncate">
                     {activeMember.name}
@@ -189,7 +195,12 @@ export function Sidebar({
       </aside>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
+        <div
+          className="fixed inset-0 z-50 md:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation menu"
+        >
           <div
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
             onClick={onCloseMobile}

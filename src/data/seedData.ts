@@ -1,3 +1,4 @@
+import { DEFAULT_ROLL_NUMBER } from '../constants/skillswap';
 import { Member, SkillSwapState } from '../types/skillswap';
 
 export const DEMO_MEMBERS: Member[] = [
@@ -37,7 +38,7 @@ function makeSlot(
   };
 }
 
-export function createSeedState(existingRollNumber = 'SOT26-PWIOI'): SkillSwapState {
+export function createSeedState(existingRollNumber = DEFAULT_ROLL_NUMBER): SkillSwapState {
   const now = new Date();
 
   const offers = [
